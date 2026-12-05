@@ -1,100 +1,81 @@
-(() => {
-  const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
-  const hpEl = document.getElementById('hp');
-  const staminaEl = document.getElementById('stamina');
-  const questEl = document.getElementById('quest');
-  const tipEl = document.getElementById('tip');
-  const dialog = document.getElementById('dialog');
-  const dialogText = document.getElementById('dialog-text');
-  const dialogTitle = document.getElementById('dialog-title');
-  let keys = {}, last = 0, talkDone = false, defeated = 0, gameOver = false;
-  const player = {x:180,y:385,hp:100,stamina:100,face:1,attack:0,dodge:0,invuln:0};
-  const elder = {x:315,y:390};
-  const enemies = [
-    {x:680,y:390,hp:45,max:45,alive:true,hit:0},
-    {x:805,y:410,hp:45,max:45,alive:true,hit:0}
-  ];
-  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  function roundedRect(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
-  function drawBackground(){
-    const g=ctx.createLinearGradient(0,0,0,540);g.addColorStop(0,'#9bb2a0');g.addColorStop(.52,'#6e927d');g.addColorStop(.53,'#526c4e');g.addColorStop(1,'#263d32');ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
-    // distant mountains
-    ctx.fillStyle='#647f72';ctx.beginPath();ctx.moveTo(0,260);ctx.lineTo(115,95);ctx.lineTo(220,250);ctx.lineTo(360,110);ctx.lineTo(520,260);ctx.lineTo(680,100);ctx.lineTo(850,260);ctx.lineTo(960,150);ctx.lineTo(960,350);ctx.lineTo(0,350);ctx.fill();
-    ctx.fillStyle='#3e604c';ctx.beginPath();ctx.moveTo(0,310);ctx.lineTo(150,185);ctx.lineTo(285,320);ctx.lineTo(440,190);ctx.lineTo(610,330);ctx.lineTo(790,180);ctx.lineTo(960,315);ctx.lineTo(960,430);ctx.lineTo(0,430);ctx.fill();
-    // village roofs
-    for(let i=0;i<3;i++){let x=55+i*150;roundedRect(x,275,112,88,5,'#d0b88d');ctx.fillStyle='#5b3830';ctx.beginPath();ctx.moveTo(x-12,280);ctx.lineTo(x+55,230);ctx.lineTo(x+124,280);ctx.closePath();ctx.fill();ctx.fillStyle='#392b25';ctx.fillRect(x+43,315,26,48)}
-    // path
-    ctx.fillStyle='#9a8764';ctx.beginPath();ctx.moveTo(370,540);ctx.lineTo(470,315);ctx.lineTo(660,315);ctx.lineTo(820,540);ctx.fill();
-    // trees
-    for(let i=0;i<11;i++){let x=(i*103+25)%960,y=265+(i%3)*34;ctx.fillStyle='#3b4f35';ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.fill();ctx.fillStyle='#604b35';ctx.fillRect(x-5,y+15,10,38)}
-  }
-  function drawPerson(x,y,color,face=1,isEnemy=false){
-    ctx.save();ctx.translate(x,y);ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(0,4,23,8,0,0,Math.PI*2);ctx.fill();
-    // robe
-    ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-13,-47);ctx.lineTo(13,-47);ctx.lineTo(21,-5);ctx.lineTo(-20,-5);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#e2c9a1';ctx.beginPath();ctx.arc(0,-58,12,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=isEnemy?'#34201b':'#262b28';ctx.fillRect(-13,-72,26,7);ctx.fillRect(-8,-78,16,8);
-    ctx.strokeStyle='#e8d7b2';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(face*10,-34);ctx.lineTo(face*28,-20);ctx.stroke();
-    if(!isEnemy){ctx.strokeStyle='#d9e5df';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(face*20,-22);ctx.lineTo(face*43,-55);ctx.stroke()}
-    ctx.restore();
-  }
-  function drawEnemy(e){
-    if(!e.alive)return;drawPerson(e.x,e.y,'#75463b',-1,true);
-    roundedRect(e.x-23,e.y-91,46,6,3,'#2a1b18');roundedRect(e.x-23,e.y-91,46*(e.hp/e.max),6,3,'#d45c49');
-  }
-  function draw(){
-    drawBackground();
-    drawPerson(elder.x,elder.y,'#c2a66e',1);
-    enemies.forEach(drawEnemy);
-    drawPerson(player.x,player.y,gameOver?'#555':'#263f55',player.face);
-    if(player.attack>0){ctx.strokeStyle='#fff0bd';ctx.lineWidth=5;ctx.beginPath();ctx.arc(player.x+player.face*20,player.y-43,48,-.8,.8);ctx.stroke()}
-    // signs and labels
-    ctx.fillStyle='#fff1d0';ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('村口',220,205);ctx.fillText('山道',730,285);
-    if(!talkDone){ctx.fillStyle='#f5df9a';ctx.font='bold 22px sans-serif';ctx.fillText('！',elder.x,elder.y-100)}
-    if(gameOver){roundedRect(300,210,360,110,12,'#101b1bee');ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.fillText('少侠暂歇',480,255);ctx.font='16px sans-serif';ctx.fillText('刷新页面即可重新开始',480,290)}
-  }
-  function update(dt){
-    if(gameOver)return;
-    player.invuln=Math.max(0,player.invuln-dt);player.attack=Math.max(0,player.attack-dt);player.dodge=Math.max(0,player.dodge-dt);
-    player.stamina=clamp(player.stamina+dt*9,0,100);
-    let speed=player.dodge>0?360:190;
-    if(keys.left){player.x-=speed*dt;player.face=-1}
-    if(keys.right){player.x+=speed*dt;player.face=1}
-    player.x=clamp(player.x,30,930);
-    enemies.forEach(e=>{
-      if(!e.alive)return;
-      const dx=player.x-e.x;
-      if(Math.abs(dx)<260){e.x+=Math.sign(dx)*55*dt;if(Math.abs(dx)<42&&player.invuln<=0){player.hp-=12*dt;hpEl.textContent=Math.max(0,Math.ceil(player.hp));if(player.hp<=0)gameOver=true}}
-    });
-    if(defeated===2){questEl.textContent='任务完成：击退山贼';tipEl.textContent='你已守护村口，少侠继续前行！'}
-    else if(talkDone){questEl.textContent=`击退山贼（${defeated}/2）`;tipEl.textContent='靠近山贼后按「出剑」攻击'}
-    staminaEl.textContent=Math.floor(player.stamina);
-  }
-  function loop(t){const dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);draw();requestAnimationFrame(loop)}
-  function showDialog(title,text){dialogTitle.textContent=title;dialogText.textContent=text;dialog.classList.remove('hidden')}
-  document.getElementById('dialog-ok').addEventListener('click',()=>dialog.classList.add('hidden'));
-  function action(name){
-    if(gameOver)return;
-    if(name==='left'||name==='right'){keys[name]=true;return}
-    if(name==='talk'){
-      if(Math.abs(player.x-elder.x)<115){talkDone=true;showDialog('老侠客','少侠，山道上有两名山贼。请出手教训他们，守住村口！')}
-      else tipEl.textContent='靠近村口的老侠客再交谈';return;
-    }
-    if(name==='attack'){
-      if(player.stamina<12){tipEl.textContent='体力不足，请稍候恢复';return}
-      player.stamina-=12;player.attack=.22;
-      enemies.forEach(e=>{if(e.alive&&Math.abs(player.x-e.x)<92&&Math.abs(player.y-e.y)<70){e.hp-=25;e.hit=.2;if(e.hp<=0){e.alive=false;defeated++}}});
-      return;
-    }
-    if(name==='dodge'&&player.stamina>=20){player.stamina-=20;player.dodge=.25;player.invuln=.45;player.x=clamp(player.x+player.face*75,25,935)}
-  }
-  document.querySelectorAll('[data-action]').forEach(btn=>{
-    const a=btn.dataset.action;
-    btn.addEventListener('pointerdown',e=>{e.preventDefault();action(a)});
-    if(a==='left'||a==='right'){btn.addEventListener('pointerup',()=>keys[a]=false);btn.addEventListener('pointerleave',()=>keys[a]=false);btn.addEventListener('pointercancel',()=>keys[a]=false)}
-  });
-  window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key===' '){action('attack');e.preventDefault()}});
-  window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false});
-  requestAnimationFrame(loop);
-})();
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const viewport=document.querySelector('#viewport');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9db8b0);
+scene.fog=new THREE.Fog(0x9db8b0,24,75);
+const camera=new THREE.PerspectiveCamera(58,1,0.1,140);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+viewport.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe4f1df,0x526047,2.0));
+const sun=new THREE.DirectionalLight(0xffe1ae,2.2);sun.position.set(-12,22,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+
+const mat=(color,roughness=0.9)=>new THREE.MeshStandardMaterial({color,roughness});
+const groundMat=mat(0x536b45), pathMat=mat(0xa18b65), wood=mat(0x684b35), roof=mat(0x49332c), wall=mat(0xd0b991), leaf=mat(0x35553c), robe=mat(0x263f55), skin=mat(0xe0c5a0), steel=mat(0xd7e1df,.35), enemyMat=mat(0x75443a), gold=mat(0xc7a35e);
+function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function tree(x,z,s=1){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.25*s,2.2*s,7),wood);trunk.position.set(x,1.1*s,z);trunk.castShadow=true;scene.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry(1.25*s-i*.16*s,2.1*s,7),leaf);crown.position.set(x,2.5*s+i*.65*s,z);crown.castShadow=true;scene.add(crown)}}
+function house(x,z){box(5,2.5,4,wall,x,1.25,z);const r=new THREE.Mesh(new THREE.ConeGeometry(3.7,1.8,4),roof);r.rotation.y=Math.PI/4;r.position.set(x,3.1,z);r.scale.z=.8;r.castShadow=true;scene.add(r);box(.9,1.6,.15,wood,x,0.8,z+2.08)}
+// landscape
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(110,110),groundMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.08;floor.receiveShadow=true;scene.add(floor);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(8,65),pathMat);path.rotation.x=-Math.PI/2;path.position.set(0,.005,-8);scene.add(path);
+for(let i=0;i<22;i++){const x=(i%2?1:-1)*(10+(i*7)%13),z=12-(i*11)%55;tree(x,z,.8+(i%3)*.15)}
+house(-10,-5);house(-16,2);house(11,-12);
+for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.ConeGeometry(9+i*.8,15+i,6),mat(i%2?0x718c7b:0x607e70));m.position.set(-32+i*11,6,-38-(i%3)*5);scene.add(m)}
+
+// character builder: stylized low-poly person
+function person(color,x,z,scale=1){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.38*scale,.55*scale,1.25*scale,7),color);body.position.y=.95*scale;body.castShadow=true;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.29*scale,8,7),skin);head.position.y=1.78*scale;head.castShadow=true;g.add(head);
+ const hat=new THREE.Mesh(new THREE.CylinderGeometry(.38*scale,.38*scale,.12*scale,8),wood);hat.position.y=2.05*scale;g.add(hat);
+ const sword=new THREE.Mesh(new THREE.BoxGeometry(.07*scale,.9*scale,.08*scale),steel);sword.position.set(.55*scale,.95*scale,0);sword.rotation.z=-.35;g.add(sword);
+ g.position.set(x,0,z);scene.add(g);return g;
+}
+const player=person(robe,0,8,1);
+const elder=person(gold,-5,1,.95);
+const enemies=[person(enemyMat,2,-19,1),person(enemyMat,-4,-25,1)];
+const enemyState=enemies.map(()=>({hp:50,alive:true,attackCooldown:0}));
+const hpEl=document.querySelector('#hp'),stEl=document.querySelector('#st'),questEl=document.querySelector('#quest'),hint=document.querySelector('#hint');
+const dialog=document.querySelector('#dialog');
+let hp=100,st=100,attackTimer=0,dodgeTimer=0,invuln=0,talked=false,defeated=0,gameOver=false;
+const held={left:false,right:false,forward:false,back:false};
+const clock=new THREE.Clock();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
+new ResizeObserver(resize).observe(viewport);resize();
+function say(title,text){document.querySelector('#dialogTitle').textContent=title;document.querySelector('#dialogText').textContent=text;dialog.classList.remove('hidden')}
+document.querySelector('#dialogOK').onclick=()=>dialog.classList.add('hidden');
+function doAction(a){
+ if(gameOver)return;
+ if(a==='talk'){if(player.position.distanceTo(elder.position)<5){talked=true;say('老侠客','少侠，山道上有两名山贼。请出手教训他们，守住村口！')}else hint.textContent='请先靠近村口的老侠客';}
+ if(a==='attack'&&st>=12){st-=12;attackTimer=.35;let hit=false;enemies.forEach((e,i)=>{if(enemyState[i].alive&&player.position.distanceTo(e.position)<4.3){enemyState[i].hp-=28;hit=true;if(enemyState[i].hp<=0){enemyState[i].alive=false;e.visible=false;defeated++}}});hint.textContent=hit?'剑锋命中！':'挥剑试探：靠近敌人再攻击';}
+ if(a==='dodge'&&st>=20){st-=20;dodgeTimer=.28;invuln=.55;const f=new THREE.Vector3(0,0,-1).applyQuaternion(player.quaternion);player.position.addScaledVector(f,3.2)}
+}
+document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();doAction(b.dataset.action)}));
+document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;const on=e=>{e.preventDefault();held[k]=true};const off=()=>held[k]=false;b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off))});
+window.addEventListener('keydown',e=>{if(e.key==='a'||e.key==='ArrowLeft')held.left=true;if(e.key==='d'||e.key==='ArrowRight')held.right=true;if(e.key==='w'||e.key==='ArrowUp')held.forward=true;if(e.key==='s'||e.key==='ArrowDown')held.back=true;if(e.code==='Space'){doAction('attack');e.preventDefault()}});
+window.addEventListener('keyup',e=>{if(e.key==='a'||e.key==='ArrowLeft')held.left=false;if(e.key==='d'||e.key==='ArrowRight')held.right=false;if(e.key==='w'||e.key==='ArrowUp')held.forward=false;if(e.key==='s'||e.key==='ArrowDown')held.back=false});
+
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ if(!gameOver){
+  st=clamp(st+dt*8,0,100);attackTimer=Math.max(0,attackTimer-dt);dodgeTimer=Math.max(0,dodgeTimer-dt);invuln=Math.max(0,invuln-dt);
+  let dx=(held.right?1:0)-(held.left?1:0),dz=(held.back?1:0)-(held.forward?1:0);
+  const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
+  if(dx||dz){const speed=dodgeTimer>0?15:6.2;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;player.rotation.y=Math.atan2(dx,dz)}
+  player.position.x=clamp(player.position.x,-25,25);player.position.z=clamp(player.position.z,-38,18);
+  enemies.forEach((e,i)=>{const s=enemyState[i];if(!s.alive)return;const dist=e.position.distanceTo(player.position);s.attackCooldown=Math.max(0,s.attackCooldown-dt);if(dist<12&&dist>2.1){const dir=new THREE.Vector3().subVectors(player.position,e.position).normalize();e.position.addScaledVector(dir,1.5*dt);e.rotation.y=Math.atan2(dir.x,dir.z)}else if(dist<=2.1&&s.attackCooldown<=0&&invuln<=0){hp-=9;s.attackCooldown=1.1;hpEl.textContent=Math.max(0,Math.ceil(hp));if(hp<=0)gameOver=true}});
+  if(talked){questEl.textContent=`击退山贼（${defeated}/2）`;if(defeated===2){questEl.textContent='任务完成：村口已恢复安宁';hint.textContent='任务完成！山河之旅才刚刚开始。'}}
+  stEl.textContent=Math.floor(st);
+ }
+ const target=new THREE.Vector3(player.position.x,1.2,player.position.z);
+ const offset=new THREE.Vector3(0,7,11).applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y*.18);
+ camera.position.lerp(target.clone().add(offset),.09);camera.lookAt(target);
+ renderer.render(scene,camera);
+}
+animate();
+window.addEventListener('contextmenu',e=>e.preventDefault());

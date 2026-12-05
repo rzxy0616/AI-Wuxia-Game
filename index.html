@@ -1,46 +1,25 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <meta name="theme-color" content="#101b1b">
-  <title>山河行 · AI武侠原型</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101b1b">
+<title>山河行 · 3D武侠世界</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="game-shell">
-    <header class="topbar">
-      <div><strong>山河行</strong><span class="sub"> · 武侠试作版</span></div>
-      <div class="stats">
-        <span>气血 <b id="hp">100</b></span>
-        <span>体力 <b id="stamina">100</b></span>
-      </div>
-    </header>
-    <section class="stage-wrap">
-      <canvas id="game" width="960" height="540" aria-label="武侠游戏画面"></canvas>
-      <div class="hud">
-        <div class="quest"><b>当前任务</b><br><span id="quest">与村口的老侠客交谈</span></div>
-        <div class="tip" id="tip">左侧移动，右侧攻击 / 闪避</div>
-      </div>
-      <div class="dialog hidden" id="dialog">
-        <div class="dialog-title" id="dialog-title">老侠客</div>
-        <p id="dialog-text">少侠，山道上有山贼出没。替我教训他们吧。</p>
-        <button id="dialog-ok">继续</button>
-      </div>
-    </section>
-    <section class="controls">
-      <div class="move-controls">
-        <button data-action="left" aria-label="向左">◀</button>
-        <button data-action="right" aria-label="向右">▶</button>
-      </div>
-      <div class="action-controls">
-        <button class="secondary" data-action="dodge">闪避</button>
-        <button class="attack" data-action="attack">出剑</button>
-        <button class="secondary" data-action="talk">交谈</button>
-      </div>
-    </section>
-    <footer>原型版本 · 使用原创简易图形 · 手机横屏体验更佳</footer>
-  </main>
-  <script src="game.js"></script>
-</body>
-</html>
+<main id="app">
+  <header><div class="brand">山河行 <small>3D 武侠试作版</small></div><div class="meters"><span>气血 <b id="hp">100</b></span><span>体力 <b id="st">100</b></span></div></header>
+  <section id="viewport">
+    <div id="loading">正在载入 3D 山河世界…<br><small>首次打开需要加载 Three.js</small></div>
+    <div class="hud"><div class="quest"><b>当前任务</b><br><span id="quest">寻找村口老侠客</span></div><div class="hint" id="hint">左侧移动 · 右侧出剑</div></div>
+    <div id="dialog" class="hidden"><b id="dialogTitle">老侠客</b><p id="dialogText">少侠，山道上有山贼出没。请替村民解围。</p><button id="dialogOK">继续</button></div>
+  </section>
+  <section class="controls">
+    <div class="move"><button data-hold="left">◀</button><button data-hold="right">▶</button><button data-hold="forward">▲</button><button data-hold="back">▼</button></div>
+    <div class="actions"><button data-action="talk">交谈</button><button data-action="dodge">闪避</button><button class="attack" data-action="attack">出剑</button></div>
+  </section>
+  <footer>建议横屏游玩 · 电脑可用 WASD 移动、空格攻击</footer>
+</main>
+<script type="module" src="game.js"></script>
+</body></html>
